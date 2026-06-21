@@ -1,0 +1,6 @@
+pandas>=2.0
+numpy>=1.24
+openpyxl>=3.1
+# Optional: only needed if you want Claude-written commentary instead of the
+# deterministic template. The pipeline runs fully without it.
+# anthropic>=0.40

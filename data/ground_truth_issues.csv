@@ -1,0 +1,6 @@
+instrument_id,issue_type,note
+EQ_MSFT,stale_mark,FO carried the prior close; holding PnL on the SOD position is missing.
+EQ_NVDA,missed_trade,An intraday fill is absent from the FO blotter.
+FUT_ES,wrong_multiplier,FO applied a 25x point value; the contract is 50x.
+EQ_SAP,fx_revaluation,FO did not revalue the EUR position for the EURUSD move.
+EQ_JPM,sign_error,FO has the position direction inverted.

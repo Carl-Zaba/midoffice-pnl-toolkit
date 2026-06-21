@@ -1,0 +1,4 @@
+instrument_id,check
+EQ_AAPL,stale_price
+EQ_ASML,price_move_outlier
+OPT_AAPL_C,reference_deviation

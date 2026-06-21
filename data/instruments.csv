@@ -1,0 +1,11 @@
+instrument_id,symbol,asset_class,currency,multiplier
+EQ_AAPL,AAPL,equity,USD,1
+EQ_MSFT,MSFT,equity,USD,1
+EQ_NVDA,NVDA,equity,USD,1
+EQ_JPM,JPM,equity,USD,1
+EQ_SAP,SAP,equity,EUR,1
+EQ_ASML,ASML,equity,EUR,1
+FUT_ES,ESU6,future,USD,50
+FUT_NQ,NQU6,future,USD,20
+OPT_AAPL_C,AAPL_240920C200,option,USD,100
+OPT_NVDA_P,NVDA_240920P120,option,USD,100
