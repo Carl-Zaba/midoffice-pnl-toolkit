@@ -36,7 +36,8 @@ def run_ipv(instruments: pd.DataFrame, market: pd.DataFrame) -> pd.DataFrame:
         # Missing mark.
         if pd.isna(pc):
             rows.append(_finding(iid, "missing_price", "high",
-                        "No close mark supplied; PnL would fall back to a stale price."))
+                        "No close mark supplied; official PnL is blocked until an "
+                        "approved mark is supplied."))
             continue
 
         pc = float(pc)

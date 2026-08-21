@@ -13,7 +13,7 @@ import pandas as pd
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
-from midoffice import generate_data, ipv, pnl_engine, reconciliation  # noqa: E402
+from midoffice import commentary, generate_data, ipv, pnl_engine, reconciliation  # noqa: E402
 
 
 def _build():
@@ -110,10 +110,64 @@ def test_ipv_recovers_seeded_marks():
         assert len(hit), f"IPV missed {row['instrument_id']} / {row['check']}"
 
 
+def test_missing_close_price_blocks_pnl():
+    """A missing close must stop publication rather than vanish from totals."""
+    _, data = _build()
+    market = data["market"].copy()
+    iid = market.loc[0, "instrument_id"]
+    market.loc[0, "close_price"] = np.nan
+
+    try:
+        pnl_engine.compute_pnl(
+            data["instruments"], data["positions"], market, data["trades"]
+        )
+    except ValueError as exc:
+        message = str(exc)
+        assert "PnL blocked" in message
+        assert iid in message
+        assert "close_price" in message
+    else:
+        raise AssertionError("Missing close price did not block PnL publication")
+
+    findings = ipv.run_ipv(data["instruments"], market)
+    finding = findings[
+        (findings.instrument_id == iid) & (findings.check == "missing_price")
+    ]
+    assert len(finding) == 1
+    assert "official PnL is blocked" in finding.iloc[0].detail
+
+
+def test_ai_commentary_is_optional_and_non_authoritative():
+    """An AI draft may follow, but can never replace, the official note."""
+    _, data = _build()
+    pnl = pnl_engine.compute_pnl(
+        data["instruments"], data["positions"], data["market"], data["trades"]
+    )
+    findings = ipv.run_ipv(data["instruments"], data["market"])
+    recon = reconciliation.reconcile(pnl, data["fo_pnl"])
+    stats = reconciliation.break_stats(recon)
+    official = commentary.render_template(pnl, findings, recon, stats)
+
+    original = commentary.render_llm
+    commentary.render_llm = lambda *_args: "AI wording draft."
+    try:
+        combined = commentary.write_commentary(
+            pnl, findings, recon, stats, use_llm=True
+        )
+    finally:
+        commentary.render_llm = original
+
+    assert combined.startswith(official)
+    assert "Optional AI commentary draft — non-authoritative" in combined
+    assert combined.endswith("AI wording draft.")
+
+
 if __name__ == "__main__":
     test_attribution_ties_out()
     test_total_equals_first_principles()
     test_reconciler_recovers_seeded_issues()
     test_clean_lines_not_flagged()
     test_ipv_recovers_seeded_marks()
+    test_missing_close_price_blocks_pnl()
+    test_ai_commentary_is_optional_and_non_authoritative()
     print("All tests passed.")

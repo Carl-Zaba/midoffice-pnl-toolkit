@@ -4,13 +4,11 @@ The numeric work is done by the time we get here; this module turns the
 attribution, the IPV findings, and the reconciliation into the short
 narrative a desk head actually reads at 7am.
 
-Design choice worth defending in an interview: the toolkit does the
-*judgement* deterministically (which breaks matter, what likely caused
-them) and uses the language model only for *expression* (phrasing the
-findings into a tight paragraph). That keeps the numbers reproducible and
-auditable while still getting a fluent write-up. If no API key is present
-the templated writer produces the same facts in plain prose, so the
-pipeline never depends on a network call to produce a correct pack.
+Design choice worth defending in an interview: the official commentary is
+always rendered deterministically from the controlled calculations. A language
+model can optionally produce a clearly labelled, non-authoritative wording
+draft for human review. The draft never replaces the official note and is not
+a control output. If no API key is present, the pipeline is unchanged.
 """
 
 from __future__ import annotations
@@ -95,11 +93,12 @@ def render_template(pnl, ipv_findings, recon, stats) -> str:
 
 
 def render_llm(pnl, ipv_findings, recon, stats) -> str | None:
-    """Optional: phrase the same facts with Claude if a key is configured.
+    """Optional: produce a non-authoritative wording draft with Claude.
 
-    Returns None on any failure so the caller falls back to the template.
-    The model is given the facts and asked only to phrase them; it is told
-    not to invent numbers.
+    Returns None on any failure so the caller omits the optional draft. The
+    model is given the facts and asked only to phrase them, but its output is
+    deliberately treated as untrusted text and never replaces the official
+    deterministic commentary.
     """
     api_key = os.environ.get("ANTHROPIC_API_KEY")
     if not api_key:
@@ -131,8 +130,16 @@ def render_llm(pnl, ipv_findings, recon, stats) -> str | None:
 
 
 def write_commentary(pnl, ipv_findings, recon, stats, use_llm: bool = True) -> str:
+    official = render_template(pnl, ipv_findings, recon, stats)
     if use_llm:
-        text = render_llm(pnl, ipv_findings, recon, stats)
-        if text:
-            return text + "\n\n(Generated with Claude from the toolkit's structured output.)"
-    return render_template(pnl, ipv_findings, recon, stats)
+        draft = render_llm(pnl, ipv_findings, recon, stats)
+        if draft:
+            return (
+                official
+                + "\n\n---\n\n"
+                + "## Optional AI commentary draft — non-authoritative\n\n"
+                + "For wording assistance only. This draft is not a control output "
+                + "and must be reviewed against the deterministic commentary above.\n\n"
+                + draft
+            )
+    return official

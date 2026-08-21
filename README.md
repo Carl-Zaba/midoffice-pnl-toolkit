@@ -2,7 +2,7 @@
 
 A small, auditable pipeline that reproduces the core of a prop-firm middle-office morning: compute an independent end-of-day PnL, attribute it to drivers, verify the marks behind it, reconcile the result against the front-office estimate, root-cause every break, and write the note that lands on a desk head's screen at 7am.
 
-It runs end to end on synthetic data with one command and no API key. A language model is used for one narrow job (phrasing the final commentary), and even that has a deterministic fallback so the numbers never depend on a network call.
+It runs end to end on synthetic data with one command and no API key. The official commentary is deterministic. A language model can optionally produce a clearly labelled, non-authoritative wording draft for human review, but it never replaces a control output and the numbers never depend on a network call.
 
 > Built as a portfolio piece by a financial-operations candidate targeting middle-office / PnL & valuation roles. The data is synthetic and the marks are illustrative. The point is the workflow and the controls, not the prices.
 
@@ -11,17 +11,17 @@ It runs end to end on synthetic data with one command and no API key. A language
 Most "AI in finance" demos either bolt a chatbot onto a spreadsheet or ask a model to do arithmetic it cannot be trusted to do. Middle-office work is the opposite of that: the numbers have to be exact, reproducible, and defensible to an auditor. So this project draws a hard line:
 
 - **The judgement is deterministic.** Which marks are suspect, which breaks are material, and what most likely caused each break are all decided by explicit, testable logic.
-- **The language model only expresses.** It turns the structured findings into a tight paragraph. It is told to use only the numbers it is given and to invent nothing. If no key is present, a templated writer produces the same facts in plain prose.
+- **The language model only drafts expression.** The controlled facts and official commentary are deterministic. If enabled, Claude receives those facts and produces a separate wording draft labelled optional and non-authoritative; the output must be reviewed and is never used as a control result.
 
-That split is the thesis of the project: AI earns its place in operations by removing the writing and triage toil, not by being trusted with the ledger.
+That split is the thesis of the project: AI earns its place in operations by reducing writing toil, not by being trusted with the ledger.
 
 ## What it does, in order
 
 1. **Generate** a one-day book: ten instruments across US equities, two European names (for FX), index futures, and listed options, with start-of-day positions, prior and current marks, intraday fills, and a front-office PnL estimate.
-2. **Compute PnL** independently and attribute it to four drivers: holding (price), intraday trading, FX, and fees. The drivers sum to the total exactly (residual is zero by construction).
+2. **Compute PnL** independently and attribute it to four drivers: holding (price), intraday trading, FX, and fees. The drivers sum to the total exactly (residual is zero by construction). Missing required marks fail closed and block publication rather than being silently excluded from the book total.
 3. **Verify the marks (IPV)**: flag stale prices, moves beyond a per-asset-class screen, deviations from an independent reference, wide or crossed quotes, and missing marks, each with a severity.
 4. **Reconcile** the independent PnL against the front office, flag every gap above tolerance, and **root-cause** it by reconstruction (below).
-5. **Write the note**: a three-part commentary (result and drivers, ranked breaks with causes, valuation exceptions), via template or Claude.
+5. **Write the note**: a deterministic three-part commentary (result and drivers, ranked breaks with causes, valuation exceptions), with an optional, non-authoritative Claude wording draft appended for review.
 6. **Assemble the pack**: an Excel workbook (Summary, Attribution, IPV, Reconciliation tabs) and a Markdown note.
 
 ## The idea worth a second look: root-cause by reconstruction
@@ -64,7 +64,7 @@ pip install -r requirements.txt
 # Full pipeline (generates data on first run), templated commentary:
 PYTHONPATH=src python -m midoffice.cli --regenerate --no-llm
 
-# Optional: Claude-written commentary instead of the template
+# Optional: append a non-authoritative Claude wording draft after the official note
 export ANTHROPIC_API_KEY=sk-...
 PYTHONPATH=src python -m midoffice.cli --regenerate
 ```
@@ -75,7 +75,7 @@ Outputs land in `output/` (`daily_pnl_pack.xlsx`, `daily_pnl_note.md`). Tests:
 PYTHONPATH=src python tests/test_pnl_engine.py
 ```
 
-The tests cover the things you would be asked to defend: the attribution ties out for every instrument, the total agrees with an independently coded first-principles calc, the reconciler recovers every seeded break with the right cause, clean lines are not flagged, and IPV catches every seeded mark issue.
+The tests cover the things you would be asked to defend: the attribution ties out for every instrument, the total agrees with an independently coded first-principles calc, missing required marks block publication, the reconciler recovers every seeded break with the right cause, clean lines are not flagged, IPV catches every seeded mark issue, and an optional AI draft cannot replace the deterministic official commentary.
 
 ## Layout
 
@@ -98,7 +98,7 @@ examples/            a committed sample pack you can open without running anythi
 
 **Tolerances live in one place.** The materiality gates (absolute floor and percentage of gross) and the valuation screens are constants at the top of their modules, so a reviewer can see and change the firm's risk appetite in one spot. In production these belong to a valuation committee, not a code file.
 
-**The model is fenced in.** The commentary prompt receives only the already-computed facts as JSON and is instructed to alter no number. The function returns `None` on any failure so the pipeline silently falls back to the template. This is the pattern I would argue for anywhere AI touches a regulated process: let it draft, never let it decide or compute.
+**The model is fenced out of the control output.** The official commentary is rendered from already-computed facts by deterministic code. Claude can optionally receive those facts to create a separate wording draft, but that text is explicitly non-authoritative, must be reviewed, and never replaces the official note. On any API failure the draft is simply omitted. This is the pattern I would argue for anywhere AI touches a regulated process: let it assist with phrasing, never let it decide, compute, or publish the controlled result.
 
 ## Honest limits (what is synthetic, what I would do differently)
 

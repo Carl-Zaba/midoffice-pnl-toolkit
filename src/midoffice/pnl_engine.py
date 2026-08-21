@@ -30,12 +30,65 @@ from __future__ import annotations
 import pandas as pd
 
 
+REQUIRED_MARK_FIELDS = ("prior_price", "close_price", "prior_fx", "close_fx")
+
+
+def _validate_market_marks(
+    instruments: pd.DataFrame,
+    market: pd.DataFrame,
+) -> None:
+    """Fail closed when the independent PnL lacks a required market input.
+
+    Pandas aggregation skips ``NaN`` values by default. Without this gate, a
+    missing close can therefore disappear from the firm total instead of
+    stopping publication. The exception names every affected instrument and
+    field so an operator can repair the feed or supply an approved mark.
+    """
+    required_columns = {"instrument_id", *REQUIRED_MARK_FIELDS}
+    missing_columns = sorted(required_columns.difference(market.columns))
+    if missing_columns:
+        raise ValueError(
+            "PnL blocked: market data is missing required column(s): "
+            + ", ".join(missing_columns)
+        )
+
+    instrument_ids = instruments["instrument_id"].astype(str)
+    market_ids = market["instrument_id"].astype(str)
+
+    duplicate_ids = sorted(market_ids[market_ids.duplicated(keep=False)].unique())
+    if duplicate_ids:
+        raise ValueError(
+            "PnL blocked: duplicate market-data rows for instrument(s): "
+            + ", ".join(duplicate_ids)
+        )
+
+    missing_rows = sorted(set(instrument_ids).difference(market_ids))
+    issues = [f"{iid}:market_row" for iid in missing_rows]
+
+    required_market = market[market_ids.isin(instrument_ids)].copy()
+    for field in REQUIRED_MARK_FIELDS:
+        invalid = pd.to_numeric(required_market[field], errors="coerce").isna()
+        issues.extend(
+            f"{iid}:{field}"
+            for iid in required_market.loc[invalid, "instrument_id"].astype(str)
+        )
+
+    if issues:
+        raise ValueError(
+            "PnL blocked: missing or invalid required market data for "
+            + ", ".join(sorted(issues))
+            + ". Supply an approved mark before publishing PnL."
+        )
+
+
 def compute_pnl(
     instruments: pd.DataFrame,
     positions: pd.DataFrame,
     market: pd.DataFrame,
     trades: pd.DataFrame,
 ) -> pd.DataFrame:
+    _validate_market_marks(instruments, market)
+
     inst = instruments.set_index("instrument_id")
     pos = positions.set_index("instrument_id")
     md = market.set_index("instrument_id")
@@ -111,4 +164,10 @@ def book_summary(pnl: pd.DataFrame) -> pd.DataFrame:
         "fees_usd",
         "total_pnl_usd",
     ]
+    if pnl[cols].isna().any().any():
+        affected = pnl.loc[pnl[cols].isna().any(axis=1), "instrument_id"].tolist()
+        raise ValueError(
+            "PnL summary blocked: incomplete instrument results for "
+            + ", ".join(map(str, affected))
+        )
     return pnl[cols].sum().round(2).to_frame("usd")

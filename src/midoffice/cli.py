@@ -62,7 +62,7 @@ def main():
     ap.add_argument("--regenerate", action="store_true",
                     help="Regenerate the synthetic data set before running.")
     ap.add_argument("--no-llm", action="store_true",
-                    help="Skip the optional Claude call; use the templated writer.")
+                    help="Skip the optional, non-authoritative Claude wording draft.")
     args = ap.parse_args()
     run(args.data, args.out, args.asof, use_llm=not args.no_llm, regenerate=args.regenerate)
 
