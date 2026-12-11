@@ -6,6 +6,10 @@ It runs end to end on synthetic data with one command and no API key. The offici
 
 > Built as a portfolio piece by a financial-operations candidate targeting middle-office / PnL & valuation roles. The data is synthetic and the marks are illustrative. The point is the workflow and the controls, not the prices.
 
+<p align="center">
+  <img src="docs/demo.gif" width="760" alt="Running the full pipeline: independent PnL, five breaks root-caused, one valuation flag, and the pack written to output/">
+</p>
+
 ## Why this exists
 
 Most "AI in finance" demos either bolt a chatbot onto a spreadsheet or ask a model to do arithmetic it cannot be trusted to do. Middle-office work is the opposite of that: the numbers have to be exact, reproducible, and defensible to an auditor. So this project draws a hard line:
